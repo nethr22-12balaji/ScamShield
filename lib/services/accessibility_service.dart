@@ -38,4 +38,48 @@ class AccessibilityService {
       return false;
     }
   }
+
+  /// Analyses [text] with the on-device scam engine (nothing leaves the phone).
+  static Future<ScamVerdict> analyze(String text) async {
+    final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'analyzeText', {'text': text});
+    return ScamVerdict.fromMap(raw ?? const {});
+  }
+
+  /// Text shared into the app through the Android Share sheet, if any.
+  static Future<String?> takeSharedText() =>
+      _channel.invokeMethod<String>('getSharedText');
+
+  /// Called when text is shared while the app is already open.
+  static void onSharedText(void Function(String text) handler) {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'sharedText' && call.arguments is String) {
+        handler(call.arguments as String);
+      }
+    });
+  }
+}
+
+class ScamVerdict {
+  final String level; // SAFE | SUSPICIOUS | HIGH_RISK
+  final int score;
+  final String type;
+  final List<String> reasons;
+
+  const ScamVerdict({
+    required this.level,
+    required this.score,
+    required this.type,
+    required this.reasons,
+  });
+
+  factory ScamVerdict.fromMap(Map<String, dynamic> m) => ScamVerdict(
+        level: (m['level'] as String?) ?? 'SAFE',
+        score: (m['score'] as num?)?.toInt() ?? 0,
+        type: (m['type'] as String?) ?? 'None',
+        reasons: List<String>.from(m['reasons'] ?? const []),
+      );
+
+  bool get isSafe => level == 'SAFE';
+  bool get isHigh => level == 'HIGH_RISK';
 }

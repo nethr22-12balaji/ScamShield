@@ -16,6 +16,28 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL = "scamshield/screen_scanner"
     private val EVENT_CHANNEL = "scamshield/threat_events"
     private var eventSink: EventChannel.EventSink? = null
+    // Text received through Android's Share sheet ("Share to ScamShield")
+    private var sharedText: String? = null
+
+    private fun captureSharedText(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        captureSharedText(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        captureSharedText(intent)
+        methodChannel?.invokeMethod("sharedText", sharedText)
+        sharedText = null
+    }
+
+    private var methodChannel: MethodChannel? = null
 
     private val threatReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -29,7 +51,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        methodChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
                 "startScanner" -> {
                     if (!Settings.canDrawOverlays(this)) {
@@ -52,6 +75,22 @@ class MainActivity : FlutterActivity() {
                 }
                 "hasOverlayPermission" -> {
                     result.success(Settings.canDrawOverlays(this))
+                }
+                "analyzeText" -> {
+                    val text = call.argument<String>("text") ?: ""
+                    val v = ScamEngine.analyze(text)
+                    result.success(
+                        mapOf(
+                            "level" to v.level.name,
+                            "score" to v.score,
+                            "type" to v.type.label,
+                            "reasons" to v.reasons,
+                        )
+                    )
+                }
+                "getSharedText" -> {
+                    result.success(sharedText)
+                    sharedText = null
                 }
                 else -> result.notImplemented()
             }

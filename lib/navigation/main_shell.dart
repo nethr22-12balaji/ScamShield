@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../screens/check_message_screen.dart';
 import '../screens/consent_settings_screen.dart';
 import '../screens/home_dashboard.dart';
 import '../screens/privacy_scan_screen.dart';
@@ -16,6 +17,7 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
 
   static const _screens = <Widget>[
+    CheckMessageScreen(),
     HomeDashboard(),
     PrivacyScanScreen(),
     ConsentSettingsScreen(),
@@ -31,9 +33,14 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Feed',
+            icon: Icon(Icons.search_rounded),
+            selectedIcon: Icon(Icons.search_rounded),
+            label: 'Check',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_none_rounded),
+            selectedIcon: Icon(Icons.notifications_rounded),
+            label: 'Alerts',
           ),
           NavigationDestination(
             icon: Icon(Icons.image_search),

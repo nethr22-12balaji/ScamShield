@@ -1,6 +1,6 @@
 class AppConfig {
   static const String appName = 'ScamShield';
-  static const String appTagline = 'Behavioral Threat Intelligence Companion';
+  static const String appTagline = 'Scam protection for UPI, SMS and calls';
   static const String version = '1.0.0';
 
   // Mocked endpoints — swap when backend is ready
