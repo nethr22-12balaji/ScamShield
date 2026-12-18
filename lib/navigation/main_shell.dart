@@ -17,10 +17,10 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
 
   static const _screens = <Widget>[
-    CheckMessageScreen(),
     HomeDashboard(),
     PrivacyScanScreen(),
     ConsentSettingsScreen(),
+    CheckMessageScreen(),
   ];
 
   @override
@@ -33,14 +33,9 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.search_rounded),
-            selectedIcon: Icon(Icons.search_rounded),
-            label: 'Check',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.notifications_none_rounded),
             selectedIcon: Icon(Icons.notifications_rounded),
-            label: 'Alerts',
+            label: 'Protection',
           ),
           NavigationDestination(
             icon: Icon(Icons.image_search),
@@ -51,6 +46,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.shield_outlined),
             selectedIcon: Icon(Icons.shield_rounded),
             label: 'Consent',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.edit_note_rounded),
+            selectedIcon: Icon(Icons.edit_note_rounded),
+            label: 'Manual',
           ),
         ],
       ),

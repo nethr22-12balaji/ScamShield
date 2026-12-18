@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/ambient_backdrop.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/live_stream_pulse.dart';
+import '../widgets/screen_protection_card.dart';
 import '../widgets/section_header.dart';
 import '../widgets/suspicious_message_card.dart';
 
@@ -50,13 +51,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 100),
               children: [
                 _topBar(context, tp, sp),
+                const SizedBox(height: AppSpacing.lg),
+                const ScreenProtectionCard(),
                 const SizedBox(height: AppSpacing.xl),
                 _heroCounters(context, tp),
                 const SizedBox(height: AppSpacing.xl),
                 _osintSummary(context, tp),
                 const SizedBox(height: AppSpacing.xl),
                 const SectionHeader(
-                  label: 'LIVE INTELLIGENCE FEED',
+                  label: 'SCAMS CAUGHT ON YOUR SCREEN',
                   icon: Icons.podcasts,
                 ),
                 if (tp.loading && tp.threats.isEmpty)

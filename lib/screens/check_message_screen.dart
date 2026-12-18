@@ -75,7 +75,7 @@ class _CheckMessageScreenState extends State<CheckMessageScreen>
       child: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          const Text('Check a message',
+          const Text('Manual check',
               style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 24,
