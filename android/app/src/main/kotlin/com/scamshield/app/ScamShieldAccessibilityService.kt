@@ -16,9 +16,6 @@ class ScamShieldAccessibilityService : AccessibilityService() {
     // Coroutine scope tied to service lifecycle
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
-    // Track which nodes already have a Gemini classification pending
-    private val pendingGeminiNodes = mutableSetOf<String>()
-
     // Track which text content has already been broadcasted to Flutter to prevent duplicate logs
     private val broadcastedTexts = mutableSetOf<String>()
 
@@ -26,10 +23,16 @@ class ScamShieldAccessibilityService : AccessibilityService() {
     private var scanJob: Job? = null
     private var lastScanTime = 0L
 
+    private companion object {
+        const val SCAN_INTERVAL_MS = 300L
+        // Keyboards and system chrome carry no scam content and may hold typed secrets.
+        val IGNORED_PACKAGES = setOf("com.android.systemui", "com.google.android.inputmethod.latin", "com.samsung.android.honeyboard")
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlayEngine = OverlayEngine(this)
-        Log.d("ScamShieldService", "Accessibility Service Connected — Gemini AI classifier active")
+        Log.d("ScamShieldService", "Accessibility Service Connected — on-device scam engine active")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -40,7 +43,6 @@ class ScamShieldAccessibilityService : AccessibilityService() {
             if (currentWindowId != lastWindowId) {
                 overlayEngine.clearAllOverlays()
                 overlayEngine.resetRevealed()
-                pendingGeminiNodes.clear()
                 broadcastedTexts.clear()
                 lastWindowId = currentWindowId
             }
@@ -51,7 +53,7 @@ class ScamShieldAccessibilityService : AccessibilityService() {
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             
             val currentTime = System.currentTimeMillis()
-            if (currentTime - lastScanTime < 32) return // Cap at ~30 FPS
+            if (currentTime - lastScanTime < SCAN_INTERVAL_MS) return
             lastScanTime = currentTime
 
             scanJob?.cancel()
@@ -62,7 +64,10 @@ class ScamShieldAccessibilityService : AccessibilityService() {
                         val foregroundPackage = rootNode.packageName?.toString() ?: event.packageName?.toString() ?: "Unknown App"
                         
                         // Prevent scanning our own app to avoid infinite logging loops
-                        if (foregroundPackage == applicationContext.packageName) {
+                        if (foregroundPackage == applicationContext.packageName ||
+                            foregroundPackage in IGNORED_PACKAGES ||
+                            foregroundPackage.contains("inputmethod")
+                        ) {
                             return@launch
                         }
 
@@ -117,6 +122,8 @@ class ScamShieldAccessibilityService : AccessibilityService() {
         textOccurrences: MutableMap<String, Int>
     ) {
         if (node == null) return
+        // Never read password fields (PINs, passwords): privacy and safety.
+        if (node.isPassword) return
 
         val text = node.text?.toString() ?: node.contentDescription?.toString()
         if (!text.isNullOrBlank() && text.length >= 5) {
@@ -141,28 +148,16 @@ class ScamShieldAccessibilityService : AccessibilityService() {
                         overlayEngine.showPiiWarningOverlay(overlayNodeId, bounds)
                     }
                 } else {
-                    val instantLevel = RiskClassifier.classifyText(text)
-                    if (instantLevel != RiskClassifier.RiskLevel.SAFE) {
-                        applyOverlay(overlayNodeId, bounds, instantLevel)
-                        
+                    val result = RiskClassifier.classify(text)
+                    if (result.riskLevel != RiskClassifier.RiskLevel.SAFE) {
+                        applyOverlay(overlayNodeId, bounds, result.riskLevel)
+
                         if (!broadcastedTexts.contains(semanticNodeId)) {
                             broadcastedTexts.add(semanticNodeId)
-                            broadcastThreat(text, instantLevel, "Keyword match (fast path)", "Detection", emptyList(), packageName, groupName)
-                        }
-                    }
-
-                    if (!pendingGeminiNodes.contains(semanticNodeId)) {
-                        pendingGeminiNodes.add(semanticNodeId)
-                        launchGeminiClassification(overlayNodeId, semanticNodeId, bounds, text, packageName, groupName)
-                    } else {
-                        // If it's already classified, we still need to draw the overlay if it was a threat!
-                        // But since we don't cache the result here easily, we rely on the fast path or 
-                        // the fact that Gemini might have already drawn it. 
-                        // Actually, if it's in broadcastedTexts, we know it's a threat.
-                        if (broadcastedTexts.contains(semanticNodeId)) {
-                            // We don't have the exact risk level cached, but we can default to suspicious 
-                            // to ensure the blur stays active on scroll.
-                            applyOverlay(overlayNodeId, bounds, RiskClassifier.RiskLevel.SUSPICIOUS)
+                            broadcastThreat(
+                                text, result.riskLevel, result.reasoning, result.scamType,
+                                result.indicators, packageName, groupName,
+                            )
                         }
                     }
                 }
@@ -171,42 +166,6 @@ class ScamShieldAccessibilityService : AccessibilityService() {
 
         for (i in 0 until node.childCount) {
             scanNodes(node.getChild(i), activeNodes, packageName, groupName, textOccurrences)
-        }
-    }
-
-    private fun launchGeminiClassification(
-        overlayNodeId: String, 
-        semanticNodeId: String, 
-        bounds: Rect, 
-        text: String, 
-        packageName: String, 
-        groupName: String
-    ) {
-        serviceScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    RiskClassifier.classifyWithGemini(text)
-                }
-
-                if (result.riskLevel != RiskClassifier.RiskLevel.SAFE) {
-                    applyOverlay(overlayNodeId, bounds, result.riskLevel)
-                    
-                    if (!broadcastedTexts.contains(semanticNodeId)) {
-                        broadcastedTexts.add(semanticNodeId)
-                        broadcastThreat(
-                            text,
-                            result.riskLevel,
-                            result.reasoning,
-                            result.groomingStage,
-                            result.indicators,
-                            packageName,
-                            groupName
-                        )
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("ScamShieldService", "Gemini classification failed for node $semanticNodeId", e)
-            }
         }
     }
 
