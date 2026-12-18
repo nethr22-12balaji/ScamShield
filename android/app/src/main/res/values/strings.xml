@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">ScamShield reads on-screen text on your device to warn you about scam messages, fake payment requests and phishing links. Text is analysed on your phone and is not stored.</string>
+</resources>
