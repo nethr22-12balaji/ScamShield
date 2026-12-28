@@ -1,0 +1,7 @@
+# Minimal Supabase CLI config for ScamShield.
+project_id = "scamshield"
+
+[functions.explain]
+# The app may use a new-style publishable key (not a JWT), so the gateway JWT check is off.
+# The function validates its own input and rate-limits per IP.
+verify_jwt = false

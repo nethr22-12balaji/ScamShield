@@ -13,9 +13,11 @@ class Cloud {
 
   static bool get configured => _url.isNotEmpty && _key.isNotEmpty;
 
+  // Legacy anon keys are JWTs and also go in Authorization; new publishable keys
+  // (sb_publishable_...) are not JWTs and must only be sent as `apikey`.
   static Map<String, String> get _headers => {
         'apikey': _key,
-        'Authorization': 'Bearer $_key',
+        if (_key.startsWith('eyJ')) 'Authorization': 'Bearer $_key',
         'Content-Type': 'application/json',
       };
 

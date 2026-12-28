@@ -42,3 +42,8 @@ xcuserdata/
 
 # Coverage
 coverage/
+
+# Local build config (project URL + public key). Never commit secrets.
+config/supabase.json
+supabase/.temp/
+supabase/.branches/

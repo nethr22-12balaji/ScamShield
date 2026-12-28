@@ -1,5 +1,5 @@
 import { assertEquals, assert } from "jsr:@std/assert@1";
-import { handler } from "./index.ts";
+import { handler } from "./handler.ts";
 
 function post(body: unknown) {
   return new Request("http://x/explain", { method: "POST", body: JSON.stringify(body) });
@@ -76,4 +76,18 @@ Deno.test("bad model output and upstream errors become 502", async () => {
 Deno.test("missing key is reported, not crashed", async () => {
   const res = await handler(post({ text: "t" }), { key: "" });
   assertEquals(res.status, 500);
+});
+
+Deno.test("rate limits a single IP", async () => {
+  const mk = () =>
+    new Request("http://x", {
+      method: "POST",
+      body: JSON.stringify({ text: "t" }),
+      headers: { "x-forwarded-for": "9.9.9.9" },
+    });
+  const deps = { key: "k", fetch: fakeGemini({ summary: "s", steps: [] }) };
+  const codes: number[] = [];
+  for (let i = 0; i < 32; i++) codes.push((await handler(mk(), deps)).status);
+  assertEquals(codes.slice(0, 30).every((c) => c === 200), true);
+  assertEquals(codes[30], 429);
 });

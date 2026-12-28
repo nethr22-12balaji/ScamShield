@@ -13,19 +13,17 @@ Optional. The app works fully offline; these power the two opt-in online feature
 - AI explanations: text is redacted on the phone (phones, UPI IDs, emails, codes, account numbers, URL paths), and the user sees exactly what is sent first.
 
 ## Setup
+No Docker needed. From the repo root:
 ```
-supabase link --project-ref <your-project-ref>
-supabase db push
-supabase secrets set GEMINI_API_KEY=<your key>       # optional: GEMINI_MODEL=<model id>
-supabase functions deploy explain
+npx supabase login
+npx supabase link --project-ref <your-project-ref>          # asks for the database password
+npx supabase db push                                        # creates tables + functions
+npx supabase secrets set GEMINI_API_KEY=<your key>          # optional: GEMINI_MODEL=<model id>
+npx supabase functions deploy explain --use-api --no-verify-jwt
 ```
-Build the app with your project URL and anon (public) key:
-```
-flutter build apk --release --target-platform android-arm64 \
-  --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<anon key>
-```
-Never commit the Gemini key or the service-role key.
+Then copy `config/supabase.example.json` to `config/supabase.json` (git-ignored), fill in the project URL and the publishable/anon key, and run `scripts/build_online_apk.sh`.
+
+Never commit the Gemini key or the service-role/secret key.
 
 ## Known gaps
 - Device IDs are self-generated, so a determined abuser can create many. Next step: Play Integrity attestation in an edge function before accepting reports.
