@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only for the optional, off-by-default online features (community reports, AI explanations). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:label="ScamShield"

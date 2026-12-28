@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n.dart';
 import '../native.dart';
 import '../theme.dart';
+import '../widgets/cloud_widgets.dart';
 import '../widgets/common.dart';
 import 'scanner_page.dart';
 
@@ -156,6 +157,10 @@ class _ResultCard extends StatelessWidget {
           if (r.name != null) _kv(context.tr('pay.payee'), r.name!),
           if (r.vpa != null) _kv(context.tr('pay.upi_id'), r.vpa!),
           if (r.amount != null) _kv(context.tr('pay.amount'), '₹${r.amount}'),
+          if (r.vpa != null) ...[
+            const SizedBox(height: 8),
+            CommunityBadge(kind: 'upi', value: r.vpa!),
+          ],
           const Divider(height: 24, color: C.line),
           for (final c in r.checks)
             Padding(
@@ -170,6 +175,8 @@ class _ResultCard extends StatelessWidget {
                 ],
               ),
             ),
+          if (r.vpa != null)
+            Align(alignment: Alignment.centerRight, child: ReportButton(kind: 'upi', value: r.vpa!)),
         ],
       ),
     );

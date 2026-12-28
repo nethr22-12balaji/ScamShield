@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../cloud.dart';
 import '../l10n.dart';
 import '../native.dart';
 import '../state/app_state.dart';
@@ -42,8 +43,10 @@ class SettingsScreen extends StatelessWidget {
                   Icon(s.protectionOn ? Icons.check_circle_rounded : Icons.error_outline_rounded,
                       color: s.protectionOn ? C.green : C.saffron),
                   const SizedBox(width: 8),
-                  Text(context.tr(s.protectionOn ? 'shield.on' : 'shield.off'),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Expanded(
+                    child: Text(context.tr(s.protectionOn ? 'shield.on' : 'shield.off'),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  ),
                 ]),
                 const SizedBox(height: 12),
                 OutlinedButton(
@@ -75,6 +78,34 @@ class SettingsScreen extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          const SizedBox(height: 18),
+          _h(context.tr('online.title')),
+          Tile(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Column(children: [
+              SwitchListTile(
+                value: s.communityOn && Cloud.configured,
+                onChanged: Cloud.configured ? s.setCommunity : null,
+                activeColor: C.green,
+                title: Text(context.tr('online.community'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                    Cloud.configured ? context.tr('online.community_sub') : context.tr('online.not_configured'),
+                    style: const TextStyle(height: 1.35)),
+              ),
+              const Divider(color: C.line),
+              SwitchListTile(
+                value: s.aiOn && Cloud.configured,
+                onChanged: Cloud.configured ? s.setAi : null,
+                activeColor: C.green,
+                title: Text(context.tr('online.ai'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                    Cloud.configured ? context.tr('online.ai_sub') : context.tr('online.not_configured'),
+                    style: const TextStyle(height: 1.35)),
+              ),
+            ]),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

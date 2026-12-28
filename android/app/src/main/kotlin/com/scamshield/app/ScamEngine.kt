@@ -103,7 +103,7 @@ object ScamEngine {
         // ── Digital arrest / fake authority ────────────────────────────────
         sig(
             "digital[- ]arrest|arrest warrant|money laundering|narcotics|(drugs?|illegal items?|passport).{0,40}(found|seized|in (your )?parcel|in (your )?package)",
-            45, ScamType.DIGITAL_ARREST, "Threatens arrest or a criminal case",
+            25, ScamType.DIGITAL_ARREST, "Threatens arrest or a criminal case",
         ),
         sig(
             "\\b(cbi|ncb|enforcement directorate|trai|cyber ?crime|customs|fedex|dhl)\\b.{0,60}(case|notice|warrant|complaint|investigation|parcel|seized|illegal)",
@@ -134,6 +134,83 @@ object ScamEngine {
             "electricity.{0,50}(disconnect|cut|tonight|not updated)|(power|bill).{0,40}(will be )?(disconnected|cut) (tonight|today)",
             35, ScamType.UTILITY_BILL, "Claims your electricity will be cut tonight",
         ),
+
+        // ── Tanglish (Tamil in English letters) ───────────────────────────
+        sig(
+            "\\b(udane|udanadiyaga|udanae|seekiram|innaikku ?kulla|ippove)\\b",
+            12, ScamType.NONE, "Creates urgency to rush you",
+        ),
+        sig(
+            "block (aagum|aayidum|pannuvom|panniduvom)|(cut|disconnect|suspend) (aagum|aayidum|pannuvom)|account (close|freeze) (aagum|pannuvom)",
+            15, ScamType.NONE, "Threatens to block or disconnect something",
+        ),
+        sig(
+            "\\b(otp|pin|cvv)\\b.{0,20}(sollunga|sollu|solunga|anuppunga|anupunga|kudunga|kodunga|share pannunga|type pannunga)",
+            40, ScamType.OTP_THEFT, "Asks you to share an OTP / PIN / CVV",
+        ),
+        sig(
+            "\\bkyc\\b.{0,30}(pannunga|panna|panni|mudikkalai|pending)",
+            25, ScamType.KYC_FRAUD, "Asks you to update/verify KYC",
+        ),
+        sig(
+            "arrest (pannuvom|panniduvom|aaguveenga|aavinga)|warrant (irukku|vandhirukku)|jail(ku)? (poveenga|anuppuvom)|case (poduvom|pottuduvom)",
+            40, ScamType.DIGITAL_ARREST, "Threatens arrest or a criminal case",
+        ),
+        sig(
+            "yaar(ukkum|kittayum|kitteyum) (sollatheenga|solladhinga|sollakoodathu|sollaadheenga)|(call|phone|video)(-| )?(ah |a )?(cut|disconnect) (pannatheenga|pannadhinga|pannakoodathu)",
+            40, ScamType.DIGITAL_ARREST, "Tells you to stay on the call or keep it secret",
+        ),
+        sig(
+            "(qr|scan).{0,30}(pannunga|pannu|panna).{0,30}(panam|paisa|refund|cashback|varum)|(panam|paisa|refund|cashback).{0,30}(varum|vara|anuppuren).{0,40}(pin|qr|scan|approve)",
+            50, ScamType.UPI_COLLECT, "You never need a PIN or QR scan to receive money",
+        ),
+        sig(
+            "link(-| )?(ah |a |la |le )?(click|open) (pannunga|pannu|panni)|intha link",
+            10, ScamType.PHISHING_LINK, "Pushes you to click a link",
+        ),
+        sig(
+            "prize (vizhundhirukku|vizhunthirukku|kidaichirukku)|jeyichirukeenga|lucky (draw|winner) (aagi|aayiteenga)",
+            30, ScamType.LOTTERY_JOB, "Claims you won a prize",
+        ),
+        // ── More Hinglish ──────────────────────────────────────────────────
+        sig(
+            "\\b(otp|pin|cvv)\\b.{0,15}(batao|bata do|bataiye|bhejo|bhej do|share karo|share kijiye|de do|dijiye)",
+            40, ScamType.OTP_THEFT, "Asks you to share an OTP / PIN / CVV",
+        ),
+        sig(
+            "kisi ko (mat|na) (batana|batayein|bolna)|(call|phone|video) (mat|na) (kaatna|kaatein|kato|band karna)",
+            40, ScamType.DIGITAL_ARREST, "Tells you to stay on the call or keep it secret",
+        ),
+        sig(
+            "giraftaar|giraftar|arrest ho (jaoge|jayenge|jaenge)|case (darj|register) (ho|kiya)|jail (jaoge|bhej)",
+            25, ScamType.DIGITAL_ARREST, "Threatens arrest or a criminal case",
+        ),
+        sig(
+            "(paise|paisa|refund|cashback).{0,30}(milenge|bhej raha|bhej rahe|aayega|aa jayega).{0,40}(pin|qr|scan|approve)",
+            50, ScamType.UPI_COLLECT, "You never need a PIN or QR scan to receive money",
+        ),
+        sig(
+            "lottery lagi|lucky draw (mein|me) (jeete|jeeta)|aapne jeeta|inaam (jeeta|mila|laga)",
+            30, ScamType.LOTTERY_JOB, "Claims you won a prize",
+        ),
+        // ── Hindi script ───────────────────────────────────────────────────
+        sig("तुरंत|फ़ौरन|फौरन|आज ही|अंतिम चेतावनी", 12, ScamType.NONE, "Creates urgency to rush you"),
+        sig("(ब्लॉक|बंद|निलंबित) (हो जाएगा|हो जायेगा|कर दिया जाएगा)", 15, ScamType.NONE, "Threatens to block or disconnect something"),
+        sig("(OTP|ओटीपी|पिन|PIN).{0,20}(बताएं|बताइए|बताओ|भेजें|भेजो|शेयर करें)", 40, ScamType.OTP_THEFT, "Asks you to share an OTP / PIN / CVV"),
+        sig("(केवाईसी|KYC).{0,30}(अपडेट|सत्यापन|पूरा करें)", 25, ScamType.KYC_FRAUD, "Asks you to update/verify KYC"),
+        sig("गिरफ्तार|गिरफ़्तार|डिजिटल अरेस्ट|अरेस्ट वारंट|मनी लॉन्ड्रिंग", 25, ScamType.DIGITAL_ARREST, "Threatens arrest or a criminal case"),
+        sig("किसी को (मत|न) (बताना|बताएं)|कॉल (मत|न) (काटें|काटना)", 40, ScamType.DIGITAL_ARREST, "Tells you to stay on the call or keep it secret"),
+        sig("लॉटरी|आपने जीता|इनाम (जीता|मिला)", 30, ScamType.LOTTERY_JOB, "Claims you won a prize"),
+        sig("बिजली.{0,40}(कट|काट|बंद).{0,20}(आज रात|आज)", 35, ScamType.UTILITY_BILL, "Claims your electricity will be cut tonight"),
+        // ── Tamil script ───────────────────────────────────────────────────
+        sig("உடனே|உடனடியாக|இன்றே|கடைசி எச்சரிக்கை", 12, ScamType.NONE, "Creates urgency to rush you"),
+        sig("முடக்கப்படும்|பிளாக் (ஆகும்|செய்யப்படும்)|துண்டிக்கப்படும்", 15, ScamType.NONE, "Threatens to block or disconnect something"),
+        sig("(OTP|ஓடிபி|PIN|பின்).{0,20}(சொல்லுங்கள்|சொல்லுங்க|அனுப்புங்கள்|பகிருங்கள்|கொடுங்கள்)", 40, ScamType.OTP_THEFT, "Asks you to share an OTP / PIN / CVV"),
+        sig("(KYC|கேஒய்சி).{0,30}(புதுப்பி|அப்டேட்|சரிபார்)", 25, ScamType.KYC_FRAUD, "Asks you to update/verify KYC"),
+        sig("கைது|டிஜிட்டல் அரெஸ்ட்|வாரண்ட்|பணமோசடி வழக்கு", 25, ScamType.DIGITAL_ARREST, "Threatens arrest or a criminal case"),
+        sig("யாரிடமும் (சொல்ல|கூற)|அழைப்பை (துண்டிக்க|கட் செய்ய)", 40, ScamType.DIGITAL_ARREST, "Tells you to stay on the call or keep it secret"),
+        sig("லாட்டரி|நீங்கள் வென்றீர்கள்|பரிசு (விழுந்துள்ளது|கிடைத்துள்ளது)", 30, ScamType.LOTTERY_JOB, "Claims you won a prize"),
+        sig("மின்(சாரம்| இணைப்பு).{0,40}(துண்டி|கட்).{0,20}(இன்றிரவு|இன்று)", 35, ScamType.UTILITY_BILL, "Claims your electricity will be cut tonight"),
     )
 
     // ── Links ──────────────────────────────────────────────────────────────
@@ -143,59 +220,18 @@ object ScamEngine {
         RegexOption.IGNORE_CASE,
     )
 
-    private val shorteners = setOf(
-        "bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "rb.gy", "goo.gl",
-        "shorturl.at", "rebrand.ly", "tiny.cc", "ow.ly", "t.ly", "wa.me",
-    )
-
-    private val riskyTlds = setOf(
-        "xyz", "top", "click", "icu", "live", "vip", "cfd", "sbs", "buzz",
-        "site", "online", "link", "monster", "rest", "cyou", "work", "zip",
-    )
-
-    /** brand token → registered domains that legitimately own it */
-    private val brands: Map<String, Set<String>> = mapOf(
-        "sbi" to setOf("sbi.co.in", "onlinesbi.sbi", "sbi.bank.in", "sbicard.com", "sbilife.co.in"),
-        "hdfc" to setOf("hdfcbank.com", "hdfc.com", "hdfclife.com", "hdfcbank.bank.in"),
-        "icici" to setOf("icicibank.com", "icicilombard.com", "iciciprulife.com"),
-        "axis" to setOf("axisbank.com", "axis.bank.in"),
-        "kotak" to setOf("kotak.com", "kotak.bank.in"),
-        "paytm" to setOf("paytm.com", "paytmbank.com"),
-        "phonepe" to setOf("phonepe.com"),
-        "gpay" to setOf("pay.google.com", "google.com"),
-        "npci" to setOf("npci.org.in"),
-        "irctc" to setOf("irctc.co.in"),
-        "uidai" to setOf("uidai.gov.in"),
-        "incometax" to setOf("incometax.gov.in", "incometaxindia.gov.in"),
-        "amazon" to setOf("amazon.in", "amazon.com"),
-        "flipkart" to setOf("flipkart.com"),
-        "jio" to setOf("jio.com", "ril.com"),
-        "airtel" to setOf("airtel.in", "airtel.com"),
-        "epfo" to setOf("epfindia.gov.in", "epfo.gov.in"),
-        "fedex" to setOf("fedex.com"),
-    )
-
     fun extractHosts(text: String): List<String> =
-        urlRegex.findAll(text).mapNotNull { m ->
-            m.value.lowercase()
-                .removePrefix("https://").removePrefix("http://").removePrefix("www.")
-                .substringBefore('/').substringBefore('?').substringBefore(':')
-                .trimEnd('.', ',', ')')
-                .takeIf { it.contains('.') }
-        }.toList()
+        urlRegex.findAll(text).map { UrlScanner.hostOf(it.value) }.filter { it.contains('.') }.toList()
 
-    /** Approximate registered domain (handles co.in, org.in, gov.in, ...). */
-    fun registeredDomain(host: String): String {
-        val labels = host.split('.')
-        if (labels.size <= 2) return host
-        val sld = labels[labels.size - 2]
-        val tld = labels.last()
-        val twoPart = tld.length == 2 && sld in setOf("co", "org", "gov", "ac", "nic", "net", "com", "edu")
-        return labels.takeLast(if (twoPart) 3 else 2).joinToString(".")
-    }
+    fun registeredDomain(host: String): String = UrlScanner.registeredDomain(host)
+
+    fun extractUrls(text: String): List<String> = urlRegex.findAll(text).map { it.value }.toList()
 
     private val apkRegex = Regex("\\.apk\\b|\\bapk\\b.{0,30}(install|download)", RegexOption.IGNORE_CASE)
-    private val ipHostRegex = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
+    private val secondPerson = Regex(
+        "\\b(you|your|you're|aap|aapka|aapke|aapko|tum|tumhara|unga|ungal|ungaloda|neenga|ninga|ungalukku)\\b|आप|आपके|आपका|आपको|तुम|உங்கள்|நீங்கள்|உங்களுக்கு",
+        RegexOption.IGNORE_CASE,
+    )
     private val doNotShare = Regex("(do not|don't|never|dont) share", RegexOption.IGNORE_CASE)
 
     // ── Public API ─────────────────────────────────────────────────────────
@@ -217,25 +253,18 @@ object ScamEngine {
         for (s in signals) if (s.regex.containsMatchIn(text)) add(s.weight, s.type, s.reason)
 
         val hosts = extractHosts(text)
-        for (host in hosts) {
-            val reg = registeredDomain(host)
-            val tld = host.substringAfterLast('.')
-            when {
-                ipHostRegex.matches(host) -> add(25, ScamType.PHISHING_LINK, "Link points to a raw IP address")
-                reg in shorteners || host in shorteners ->
-                    add(18, ScamType.PHISHING_LINK, "Shortened link hides the real destination")
-                tld in riskyTlds -> add(20, ScamType.PHISHING_LINK, "Link uses a domain ending (.$tld) common in scams")
-            }
-            brands.forEach { (token, official) ->
-                if (host.contains(token) && reg !in official) {
-                    add(35, ScamType.PHISHING_LINK, "Link imitates a trusted brand ($token) but isn't their real site")
-                }
-            }
+        for (url in extractUrls(text)) {
+            for (f in UrlScanner.analyze(url)) add(f.weight, ScamType.PHISHING_LINK, f.reason)
         }
         if (apkRegex.containsMatchIn(text)) add(55, ScamType.APK_MALWARE, "Pushes an APK install (can read your OTPs)")
 
         // Real bank messages say "do not share" and carry no links: dampen so we don't cry wolf.
         if (doNotShare.containsMatchIn(text) && hosts.isEmpty()) score -= 25
+
+        // Arrest/case words also appear in news. They count fully only when aimed at YOU.
+        if ((byType[ScamType.DIGITAL_ARREST] ?: 0) > 0 && secondPerson.containsMatchIn(text)) {
+            add(20, ScamType.DIGITAL_ARREST, "Says YOU are the one in trouble")
+        }
 
         // A link plus a threat/urgency is the classic smishing shape.
         val hasLink = hosts.isNotEmpty()

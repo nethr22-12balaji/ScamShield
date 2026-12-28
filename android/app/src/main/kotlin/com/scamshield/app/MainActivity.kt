@@ -76,6 +76,11 @@ class MainActivity : FlutterActivity() {
                             )
                         )
                     }
+                    "redact" -> result.success(Redactor.redact(call.argument<String>("text") ?: ""))
+                    "identifiers" -> result.success(
+                        Redactor.identifiers(call.argument<String>("text") ?: "")
+                            .map { mapOf("kind" to it.kind, "value" to it.value) }
+                    )
                     "getDetections" -> result.success(store.all())
                     "clearDetections" -> { store.clear(); result.success(null) }
                     "getSharedText" -> { result.success(sharedText); sharedText = null }

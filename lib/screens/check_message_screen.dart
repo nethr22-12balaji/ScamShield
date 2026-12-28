@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n.dart';
 import '../native.dart';
 import '../theme.dart';
+import '../widgets/cloud_widgets.dart';
 import '../widgets/common.dart';
 
 /// Paste or share a message to check it. A fallback for anything the screen reader can't see.
@@ -17,6 +18,8 @@ class CheckMessageScreen extends StatefulWidget {
 class _CheckMessageScreenState extends State<CheckMessageScreen> {
   final _c = TextEditingController();
   TextVerdict? _v;
+  List<Ident> _ids = const [];
+  String _checked = '';
 
   @override
   void initState() {
@@ -41,8 +44,16 @@ class _CheckMessageScreenState extends State<CheckMessageScreen> {
 
   Future<void> _check() async {
     if (_c.text.trim().isEmpty) return;
-    final v = await Native.analyzeText(_c.text);
-    if (mounted) setState(() => _v = v);
+    final text = _c.text;
+    final v = await Native.analyzeText(text);
+    final ids = await Native.identifiers(text);
+    if (mounted) {
+      setState(() {
+        _v = v;
+        _ids = ids;
+        _checked = text;
+      });
+    }
   }
 
   @override
@@ -74,7 +85,51 @@ class _CheckMessageScreenState extends State<CheckMessageScreen> {
             const SizedBox(width: 12),
             Expanded(child: FilledButton(onPressed: _check, child: Text(context.tr('msg.check')))),
           ]),
-          if (_v != null) ...[const SizedBox(height: 20), _Verdict(_v!)],
+          if (_v != null) ...[
+            const SizedBox(height: 20),
+            _Verdict(_v!),
+            if (_v!.level != Level.safe) ...[
+              const SizedBox(height: 12),
+              ExplainButton(text: _checked, type: _v!.type, reasons: _v!.reasons),
+            ],
+            if (_ids.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(context.tr('msg.ids'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              for (final id in _ids)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Tile(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Icon(
+                              id.kind == 'phone'
+                                  ? Icons.call_rounded
+                                  : id.kind == 'upi'
+                                      ? Icons.currency_rupee_rounded
+                                      : Icons.link_rounded,
+                              size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(id.value,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          ),
+                        ]),
+                        const SizedBox(height: 6),
+                        CommunityBadge(kind: id.kind, value: id.value),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ReportButton(kind: id.kind, value: id.value),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ],
         ],
       ),
     );

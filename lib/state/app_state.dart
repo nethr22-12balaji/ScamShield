@@ -10,6 +10,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String lang = 'en';
   bool onboarded = false;
   bool protectionOn = false;
+  bool communityOn = false; // opt-in: hashed lookups + reports
+  bool aiOn = false; // opt-in: redacted text to the AI explainer
   List<Detection> detections = const [];
   Timer? _timer;
 
@@ -17,6 +19,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final p = await SharedPreferences.getInstance();
     lang = p.getString('lang') ?? 'en';
     onboarded = p.getBool('onboarded') ?? false;
+    communityOn = p.getBool('community_on') ?? false;
+    aiOn = p.getBool('ai_on') ?? false;
     await refresh();
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(seconds: 4), (_) => refresh());
@@ -40,6 +44,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     lang = l;
     final p = await SharedPreferences.getInstance();
     await p.setString('lang', l); // the Kotlin warning banner reads this too
+    notifyListeners();
+  }
+
+  Future<void> setCommunity(bool v) async {
+    communityOn = v;
+    (await SharedPreferences.getInstance()).setBool('community_on', v);
+    notifyListeners();
+  }
+
+  Future<void> setAi(bool v) async {
+    aiOn = v;
+    (await SharedPreferences.getInstance()).setBool('ai_on', v);
     notifyListeners();
   }
 

@@ -30,6 +30,14 @@ class Native {
     return PayResult.fromMap(m ?? const {});
   }
 
+  static Future<String> redact(String text) async =>
+      await _ch.invokeMethod<String>('redact', {'text': text}) ?? '';
+
+  static Future<List<Ident>> identifiers(String text) async {
+    final raw = await _ch.invokeListMethod<dynamic>('identifiers', {'text': text}) ?? const [];
+    return raw.map((e) => Ident((e as Map)['kind'] as String, e['value'] as String)).toList();
+  }
+
   static Future<List<Detection>> detections() async {
     try {
       final raw = await _ch.invokeMethod<String>('getDetections') ?? '[]';
@@ -55,6 +63,12 @@ class Native {
       }
     });
   }
+}
+
+class Ident {
+  final String kind; // phone | upi | url
+  final String value;
+  const Ident(this.kind, this.value);
 }
 
 enum Level { safe, suspicious, high }
