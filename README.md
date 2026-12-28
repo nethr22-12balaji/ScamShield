@@ -1,20 +1,27 @@
 # ScamShield
 
-On-device UPI, SMS and digital-arrest scam detector for India. Reads the screen (with explicit permission), flags scams with an overlay, and explains them in regional languages.
+On-device protection against UPI, SMS and "digital arrest" scams in India. English, हिन्दी, தமிழ்.
 
-**Status:** early scaffold, forked from Guardian-AI (Flutter UI + native Kotlin `AccessibilityService`). The detection logic still targets child-grooming and is being replaced. See [docs/ROADMAP.md](docs/ROADMAP.md) for the research, features, architecture and phases.
+## What it does
+- **Shield** — with the accessibility service on, it reads on-screen text (WhatsApp, SMS, browsers, UPI apps) and shows a clear warning banner. Password fields are never read. Nothing is uploaded; the app has no internet permission.
+- **Pay Check** — scan a UPI QR or paste a UPI ID/link before paying. Flags "receive money" QR tricks, collect requests, name-vs-account mismatches, odd handles, large amounts.
+- **Help Now** — step-by-step flows for "I'm being threatened (digital arrest)", "I already paid / shared my OTP" (1930, bank script, evidence list) and "I clicked a link / installed an app".
+- **Scam Guide** — how each scam works and what to do.
+- Share a message to ScamShield from any app, or paste it, as a fallback.
 
 ## Layout
-- `lib/` Flutter UI (dashboard, consent, threat details, privacy scan)
-- `android/app/src/main/kotlin/com/scamshield/app/` native screen reader, overlay engine, `RiskClassifier`
-- `docs/ROADMAP.md` full plan
+- `android/app/src/main/kotlin/com/scamshield/app/` — `ScamEngine` (explainable rules), `UpiGuard`, accessibility service, warning banner, detection log (types only, never message text)
+- `lib/` — Flutter UI (light, large-type, trilingual)
+- `docs/ROADMAP.md` — research and plan
 
-## Run (Android only)
+## Build
 ```
 flutter pub get
-flutter run
+flutter test                      # widget tests
+(cd android && ./gradlew :app:testDebugUnitTest)   # engine tests
+flutter build apk --release --target-platform android-arm64
 ```
-Enable the overlay permission and the ScamShield accessibility service when prompted. The Gemini key in `RiskClassifier.kt` is a placeholder; do not commit a real key.
+Android 13+: after installing, allow restricted settings (App info → ⋮) before enabling the accessibility service.
 
-## Known work from the fork
-See ROADMAP Addendum 2: replace the classifier, make detection on-device first, redact before any cloud call, throttle the scanner, skip password fields.
+## Status
+Early. Detection is rule-based; not yet validated on a large real-world corpus. Hindi/Tamil text needs native-speaker review.

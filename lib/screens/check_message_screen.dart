@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../services/accessibility_service.dart';
-import '../theme/app_theme.dart';
-import '../widgets/glass_card.dart';
+import '../l10n.dart';
+import '../native.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
 
-/// Paste or share a message / link / payment text and get an on-device verdict.
+/// Paste or share a message to check it. A fallback for anything the screen reader can't see.
 class CheckMessageScreen extends StatefulWidget {
   const CheckMessageScreen({super.key});
 
@@ -13,239 +14,121 @@ class CheckMessageScreen extends StatefulWidget {
   State<CheckMessageScreen> createState() => _CheckMessageScreenState();
 }
 
-class _CheckMessageScreenState extends State<CheckMessageScreen>
-    with WidgetsBindingObserver {
-  final _controller = TextEditingController();
-  ScamVerdict? _verdict;
-  bool _busy = false;
+class _CheckMessageScreenState extends State<CheckMessageScreen> {
+  final _c = TextEditingController();
+  TextVerdict? _v;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    AccessibilityService.onSharedText(_receiveShared);
-    _pickUpShared();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _pickUpShared();
-  }
-
-  Future<void> _pickUpShared() async {
-    final text = await AccessibilityService.takeSharedText();
-    if (text != null && text.trim().isNotEmpty) _receiveShared(text);
-  }
-
-  void _receiveShared(String text) {
-    if (!mounted) return;
-    _controller.text = text;
-    _check();
-  }
-
-  Future<void> _paste() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (data?.text == null) return;
-    _controller.text = data!.text!;
-    _check();
-  }
-
-  Future<void> _check() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
-    setState(() => _busy = true);
-    final v = await AccessibilityService.analyze(text);
-    if (!mounted) return;
-    setState(() {
-      _verdict = v;
-      _busy = false;
+    Native.onSharedText(_receive);
+    Native.takeSharedText().then((t) {
+      if (t != null && t.trim().isNotEmpty) _receive(t);
     });
   }
 
   @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _receive(String t) {
+    if (!mounted) return;
+    _c.text = t;
+    _check();
+  }
+
+  Future<void> _check() async {
+    if (_c.text.trim().isEmpty) return;
+    final v = await Native.analyzeText(_c.text);
+    if (mounted) setState(() => _v = v);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
         children: [
-          const Text('Manual check',
-              style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          const Text(
-            'Paste an SMS, WhatsApp message, link or payment request. '
-            'It is checked on your phone and never uploaded. '
-            'You can also use Share → ScamShield from any app.',
-            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+          PageTitle(context.tr('msg.title'), subtitle: context.tr('msg.sub')),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _c,
+            minLines: 5,
+            maxLines: 10,
+            decoration: InputDecoration(hintText: context.tr('msg.hint')),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          GlassCard(
-            child: TextField(
-              controller: _controller,
-              minLines: 5,
-              maxLines: 10,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(
-                hintText: 'Paste the message here…',
-                hintStyle: TextStyle(color: AppColors.textMuted),
-                border: InputBorder.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _paste,
-                icon: const Icon(Icons.content_paste_rounded),
-                label: const Text('Paste & check'),
+              child: OutlinedButton(
+                onPressed: () async {
+                  final d = await Clipboard.getData(Clipboard.kTextPlain);
+                  if (d?.text != null) _receive(d!.text!);
+                },
+                child: Text(context.tr('msg.paste')),
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _check,
-                icon: const Icon(Icons.shield_rounded),
-                label: const Text('Check'),
-              ),
-            ),
+            const SizedBox(width: 12),
+            Expanded(child: FilledButton(onPressed: _check, child: Text(context.tr('msg.check')))),
           ]),
-          const SizedBox(height: AppSpacing.lg),
-          if (_verdict != null) _VerdictCard(verdict: _verdict!),
+          if (_v != null) ...[const SizedBox(height: 20), _Verdict(_v!)],
         ],
       ),
     );
   }
 }
 
-class _VerdictCard extends StatelessWidget {
-  final ScamVerdict verdict;
-  const _VerdictCard({required this.verdict});
-
-  Color get _color => verdict.isSafe
-      ? AppColors.safe
-      : verdict.isHigh
-          ? AppColors.highRisk
-          : AppColors.suspicious;
-
-  String get _title => verdict.isSafe
-      ? 'No scam signs found'
-      : verdict.isHigh
-          ? 'Very likely a scam'
-          : 'Looks suspicious';
-
-  IconData get _icon => verdict.isSafe
-      ? Icons.verified_rounded
-      : verdict.isHigh
-          ? Icons.gpp_bad_rounded
-          : Icons.warning_amber_rounded;
+class _Verdict extends StatelessWidget {
+  final TextVerdict v;
+  const _Verdict(this.v);
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      borderColor: _color.withOpacity(0.5),
+    final p = paletteFor(v.level);
+    final head = context.tr(switch (v.level) {
+      Level.high => 'msg.high_h',
+      Level.suspicious => 'msg.sus_h',
+      Level.safe => 'msg.safe_h',
+    });
+    return Tile(
+      color: p.bg,
+      border: p.fg,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(_icon, color: _color, size: 30),
+            Icon(p.icon, color: p.fg, size: 36),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_title,
-                      style: TextStyle(
-                          color: _color,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700)),
-                  if (!verdict.isSafe)
-                    Text(verdict.type,
-                        style: const TextStyle(color: AppColors.textSecondary)),
-                ],
-              ),
+              child: Text(head,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: p.fg)),
             ),
           ]),
-          if (verdict.isSafe) ...[
-            const SizedBox(height: 12),
-            const Text(
-              'This is not a guarantee. Never share OTPs, UPI PINs or CVV, and '
-              'never approve a payment request to "receive" money.',
-              style: TextStyle(color: AppColors.textSecondary, height: 1.4),
-            ),
+          if (v.level == Level.safe) ...[
+            const SizedBox(height: 10),
+            Text(context.tr('msg.safe_note'), style: const TextStyle(fontSize: 15.5, height: 1.4)),
           ] else ...[
-            const SizedBox(height: 14),
-            const Text('Why',
-                style: TextStyle(
-                    color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
-            for (final r in verdict.reasons)
+            Text(context.typeName(v.type),
+                style: const TextStyle(fontSize: 15, color: C.inkSoft, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 14),
+            Text(context.tr('msg.why'), style: const TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            for (final r in v.reasons)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('•  ', style: TextStyle(color: _color)),
-                    Expanded(
-                        child: Text(r,
-                            style: const TextStyle(
-                                color: AppColors.textSecondary, height: 1.35))),
-                  ],
-                ),
+                child: Text('•  $r', style: const TextStyle(fontSize: 15, height: 1.4)),
               ),
-            const SizedBox(height: 14),
-            const Text('What to do',
-                style: TextStyle(
-                    color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            Text(_advice(verdict.type),
-                style: const TextStyle(
-                    color: AppColors.textSecondary, height: 1.4)),
-            const SizedBox(height: 10),
-            const Text(
-              'Lost money? Call 1930 right away and report at cybercrime.gov.in. '
-              'Speed matters.',
-              style: TextStyle(color: AppColors.textMuted, height: 1.4),
-            ),
+            const SizedBox(height: 12),
+            Text(context.tr('msg.lost'),
+                style: const TextStyle(fontSize: 14.5, color: C.inkSoft, height: 1.4)),
           ],
         ],
       ),
     );
-  }
-
-  static String _advice(String type) {
-    switch (type) {
-      case 'Digital arrest / fake authority':
-        return 'No agency arrests anyone over a call or video call, or asks for '
-            'money to "verify" you. Hang up, do not pay, and tell a family '
-            'member now. Call 1930.';
-      case 'UPI collect-request / refund trick':
-        return 'You never enter a PIN or scan a QR to receive money. Do not '
-            'approve the request. Block the sender.';
-      case 'OTP / PIN theft':
-        return 'Never share an OTP, PIN or CVV with anyone, including "bank '
-            'staff". Hang up and call the number on your card.';
-      case 'Malicious APK':
-        return 'Do not install apps sent in chats. They can read your OTPs and '
-            'empty your account. Delete the file.';
-      case 'Fake KYC / account block':
-        return 'Banks do not block accounts over SMS links. Do not click. Open '
-            'your bank\'s official app or visit the branch.';
-      case 'Phishing link':
-        return 'Do not open the link or enter any details. Type the official '
-            'website address yourself.';
-      default:
-        return 'Do not click links, call back, or pay. Check with the real '
-            'organisation through its official app or number.';
-    }
   }
 }
