@@ -1,5 +1,5 @@
 import { assertEquals, assert } from "jsr:@std/assert@1";
-import { handler } from "./handler.ts";
+import { discoverFlashModel, handler, resetModelCache } from "./handler.ts";
 
 function post(body: unknown) {
   return new Request("http://x/explain", { method: "POST", body: JSON.stringify(body) });
@@ -90,4 +90,43 @@ Deno.test("rate limits a single IP", async () => {
   for (let i = 0; i < 32; i++) codes.push((await handler(mk(), deps)).status);
   assertEquals(codes.slice(0, 30).every((c) => c === 200), true);
   assertEquals(codes[30], 429);
+});
+
+Deno.test("falls back to a current flash model when the configured one is retired", async () => {
+  resetModelCache();
+  const calls: string[] = [];
+  const f = ((url: string | URL | Request) => {
+    const u = String(url);
+    calls.push(u);
+    if (u.includes("/models?")) {
+      return Promise.resolve(new Response(JSON.stringify({
+        models: [
+          { name: "models/gemini-2.0-flash", supportedGenerationMethods: ["generateContent"] },
+          { name: "models/gemini-3.0-flash", supportedGenerationMethods: ["generateContent"] },
+          { name: "models/gemini-3.0-flash-lite", supportedGenerationMethods: ["generateContent"] },
+          { name: "models/gemini-3.5-flash-preview", supportedGenerationMethods: ["generateContent"] },
+          { name: "models/gemini-3.0-pro", supportedGenerationMethods: ["generateContent"] },
+          { name: "models/text-embedding-9", supportedGenerationMethods: ["embedContent"] },
+        ],
+      })));
+    }
+    if (u.includes("/models/old-model:")) return Promise.resolve(new Response("{}", { status: 404 }));
+    return Promise.resolve(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ summary: "ok", steps: [] }) }] } }],
+    })));
+  }) as typeof fetch;
+  const res = await handler(post({ text: "t" }), { key: "k", model: "old-model", fetch: f });
+  assertEquals(res.status, 200);
+  assert(calls.some((c) => c.includes("/models/gemini-3.0-flash:generateContent")));
+  // cached: next request goes straight to the discovered model
+  calls.length = 0;
+  await handler(post({ text: "t" }), { key: "k", model: "old-model", fetch: f });
+  assertEquals(calls.length, 1);
+  assert(calls[0].includes("gemini-3.0-flash:generateContent"));
+  resetModelCache();
+});
+
+Deno.test("discovery returns undefined when listing fails", async () => {
+  const f = (() => Promise.resolve(new Response("no", { status: 403 }))) as typeof fetch;
+  assertEquals(await discoverFlashModel(f, "k"), undefined);
 });

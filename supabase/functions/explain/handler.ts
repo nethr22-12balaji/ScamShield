@@ -26,6 +26,35 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const API = "https://generativelanguage.googleapis.com/v1beta";
+let resolvedModel: string | undefined; // cached per instance after discovery
+
+export function resetModelCache() {
+  resolvedModel = undefined;
+}
+
+/** Picks the newest stable "flash" model that supports generateContent. */
+export async function discoverFlashModel(doFetch: typeof fetch, key: string): Promise<string | undefined> {
+  try {
+    const r = await doFetch(`${API}/models?pageSize=200`, { headers: { "x-goog-api-key": key } });
+    if (!r.ok) return undefined;
+    const data = await r.json();
+    const names: string[] = (data?.models ?? [])
+      .filter((m: { name?: string; supportedGenerationMethods?: string[] }) =>
+        typeof m.name === "string" &&
+        (m.supportedGenerationMethods ?? []).includes("generateContent") &&
+        /flash/.test(m.name) &&
+        !/(lite|image|tts|audio|live|thinking|exp|preview|8b)/.test(m.name)
+      )
+      .map((m: { name: string }) => m.name.replace(/^models\//, ""));
+    const version = (n: string) => parseFloat(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? "0");
+    names.sort((a, b) => version(b) - version(a) || a.length - b.length);
+    return names[0];
+  } catch {
+    return undefined;
+  }
+}
+
 export type Deps = { key?: string; model?: string; fetch?: typeof fetch; now?: () => number };
 
 // Best-effort abuse brake (per function instance): 30 requests / 10 minutes per client IP.
@@ -74,18 +103,27 @@ Checker reasons: ${reasons.join("; ") || "none"}
 ${text}
 </message>`;
 
-  const res = await doFetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-    {
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
+    generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 700 },
+  });
+  const call = (model: string) =>
+    doFetch(`${API}/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 700 },
-      }),
-    },
-  );
+      body: payload,
+    });
+
+  let res = await call(resolvedModel ?? MODEL);
+  if (res.status === 404) {
+    // The configured model was retired: ask Google which Flash models this key can use.
+    const found = await discoverFlashModel(doFetch, GEMINI_KEY);
+    if (found) {
+      resolvedModel = found;
+      res = await call(found);
+    }
+  }
   if (!res.ok) return json({ error: "upstream", status: res.status }, 502);
 
   const data = await res.json();
