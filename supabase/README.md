@@ -17,9 +17,9 @@ No Docker needed. From the repo root:
 ```
 npx supabase login
 npx supabase link --project-ref <your-project-ref>          # asks for the database password
-npx supabase db push                                        # creates tables + functions
-npx supabase secrets set GEMINI_API_KEY=<your key>          # optional: GEMINI_MODEL=<model id>
-npx supabase functions deploy explain --use-api --no-verify-jwt
+npx supabase db push --remote                               # creates tables + functions (without --remote, newer CLIs target a local Docker DB)
+npx supabase secrets set GEMINI_API_KEY=<your key> --project-ref <your-project-ref>   # optional: GEMINI_MODEL=<model id>
+npx supabase functions deploy explain --use-api --no-verify-jwt --project-ref <your-project-ref>
 ```
 Then copy `config/supabase.example.json` to `config/supabase.json` (git-ignored), fill in the project URL and the publishable/anon key, and run `scripts/build_online_apk.sh`.
 
